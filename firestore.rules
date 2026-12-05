@@ -1,0 +1,432 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'ram3es.qfs@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'displayName', 'bio', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.username is string
+        && data.username.size() >= 2
+        && data.username.size() <= 32
+        && data.username.matches('^[a-zA-Z0-9_\\-.]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPrivateInfo (PII)
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'fullName', 'city', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 80))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPreferences
+    function isValidPreferences(data) {
+      return data.keys().hasAll(['uid', 'theme', 'uiFont', 'monoFont', 'fontSize', 'accentColor', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'theme', 'uiFont', 'monoFont', 'fontSize', 'accentColor', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.theme in ['obsidian', 'matrix', 'slate', 'light']
+        && data.uiFont in ['Plus Jakarta Sans', 'Manrope', 'Outfit']
+        && data.monoFont in ['JetBrains Mono', 'IBM Plex Mono', 'Fira Code']
+        && data.fontSize in ['sm', 'md', 'lg']
+        && data.accentColor in ['emerald', 'amber', 'sky', 'rose', 'violet']
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserSave
+    function isValidUserSave(data) {
+      return data.keys().hasAll([
+          'uid', 'level', 'xp', 'availableSkillXp', 'credits', 'reputation',
+          'serversHacked', 'filesExfiltrated', 'tracesEvaded', 'currentMissionIndex',
+          'unlockedSkills', 'purchasedHardware', 'unlockedProxies', 'activeProxyIds',
+          'completedActions', 'completedSideContracts', 'serverStates', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'level', 'xp', 'availableSkillXp', 'credits', 'reputation',
+          'serversHacked', 'filesExfiltrated', 'tracesEvaded', 'currentMissionIndex',
+          'unlockedSkills', 'purchasedHardware', 'unlockedProxies', 'activeProxyIds',
+          'completedActions', 'completedSideContracts', 'serverStates', 'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.level is number && data.level >= 1 && data.level <= 100
+        && data.xp is number && data.xp >= 0
+        && data.availableSkillXp is number && data.availableSkillXp >= 0
+        && data.credits is number && data.credits >= 0
+        && data.reputation is number && data.reputation >= 0
+        && data.serversHacked is number && data.serversHacked >= 0
+        && data.filesExfiltrated is number && data.filesExfiltrated >= 0
+        && data.tracesEvaded is number && data.tracesEvaded >= 0
+        && data.currentMissionIndex is number && data.currentMissionIndex >= 0 && data.currentMissionIndex <= 20
+        && data.unlockedSkills is list && data.unlockedSkills.size() <= 32
+        && (data.unlockedSkills.size() == 0 || data.unlockedSkills[0] is string)
+        && data.purchasedHardware is list && data.purchasedHardware.size() <= 16
+        && (data.purchasedHardware.size() == 0 || data.purchasedHardware[0] is string)
+        && data.unlockedProxies is list && data.unlockedProxies.size() <= 16
+        && (data.unlockedProxies.size() == 0 || data.unlockedProxies[0] is string)
+        && data.activeProxyIds is list && data.activeProxyIds.size() <= 8
+        && (data.activeProxyIds.size() == 0 || data.activeProxyIds[0] is string)
+        && data.completedActions is list && data.completedActions.size() <= 128
+        && (data.completedActions.size() == 0 || data.completedActions[0] is string)
+        && data.completedSideContracts is list && data.completedSideContracts.size() <= 16
+        && (data.completedSideContracts.size() == 0 || data.completedSideContracts[0] is string)
+        && data.serverStates is map && data.serverStates.size() <= 32
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDefenseMap(d) {
+      return d is map
+        && d.keys().hasAll(['firewall', 'encryptor', 'antivirus', 'locker'])
+        && d.keys().hasOnly(['firewall', 'encryptor', 'antivirus', 'locker'])
+        && d.firewall is number && d.firewall >= 0 && d.firewall <= 10
+        && d.encryptor is number && d.encryptor >= 0 && d.encryptor <= 10
+        && d.antivirus is number && d.antivirus >= 0 && d.antivirus <= 10
+        && d.locker is number && d.locker >= 0 && d.locker <= 10;
+    }
+
+    function isValidAttackMap(a) {
+      return a is map
+        && a.keys().hasAll(['bypasser', 'cracker', 'miner', 'spyware', 'decompiler'])
+        && a.keys().hasOnly(['bypasser', 'cracker', 'miner', 'spyware', 'decompiler'])
+        && a.bypasser is number && a.bypasser >= 0 && a.bypasser <= 10
+        && a.cracker is number && a.cracker >= 0 && a.cracker <= 10
+        && a.miner is number && a.miner >= 0 && a.miner <= 10
+        && a.spyware is number && a.spyware >= 0 && a.spyware <= 10
+        && a.decompiler is number && a.decompiler >= 0 && a.decompiler <= 10;
+    }
+
+    // Validation Blueprint: PvpNode (NO PII, immutable ipAddress)
+    function isValidPvpNode(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'ipAddress', 'btcBalance', 'defense', 'attack',
+          'activeMiners', 'infectedByUid', 'groupId', 'groupName', 'groupDefenseBonus',
+          'warnings', 'isBanned', 'banReason', 'rewardNote', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'ipAddress', 'btcBalance', 'defense', 'attack',
+          'activeMiners', 'infectedByUid', 'groupId', 'groupName', 'groupDefenseBonus',
+          'warnings', 'isBanned', 'banReason', 'rewardNote', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 32
+        && data.ipAddress is string && data.ipAddress.size() >= 7 && data.ipAddress.size() <= 16
+        && data.ipAddress.matches('^172\\.24\\.[0-9]{1,3}\\.[0-9]{1,3}$')
+        && data.btcBalance is number && data.btcBalance >= 0 && data.btcBalance <= 1000000
+        && isValidDefenseMap(data.defense)
+        && isValidAttackMap(data.attack)
+        && data.activeMiners is number && data.activeMiners >= 0 && data.activeMiners <= 20
+        && data.infectedByUid is string && data.infectedByUid.size() <= 128
+        && data.groupId is string && data.groupId.size() <= 64
+        && data.groupName is string && data.groupName.size() <= 48
+        && data.groupDefenseBonus is number && data.groupDefenseBonus >= 0 && data.groupDefenseBonus <= 50
+        && data.warnings is number && data.warnings >= 0 && data.warnings <= 100
+        && data.isBanned is bool
+        && data.banReason is string && data.banReason.size() <= 200
+        && data.rewardNote is string && data.rewardNote.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PvpEvent
+    function isValidPvpEvent(data) {
+      return data.keys().hasAll([
+          'id', 'attackerUid', 'attackerName', 'attackerIp',
+          'targetUid', 'targetName', 'targetIp', 'type', 'btcAmount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'attackerUid', 'attackerName', 'attackerIp',
+          'targetUid', 'targetName', 'targetIp', 'type', 'btcAmount', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.attackerUid)
+        && data.attackerName is string && data.attackerName.size() >= 1 && data.attackerName.size() <= 32
+        && data.attackerIp is string && data.attackerIp.size() >= 7 && data.attackerIp.size() <= 16
+        && isValidId(data.targetUid)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 32
+        && data.targetIp is string && data.targetIp.size() >= 7 && data.targetIp.size() <= 16
+        && data.type in ['steal', 'miner', 'spy', 'failed']
+        && data.btcAmount is number && data.btcAmount >= 0 && data.btcAmount <= 100000
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: HackerGroup
+    function isValidGroup(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'tag', 'description', 'leaderUid', 'memberUids',
+          'power', 'defenseBonus', 'activeMissionTitle', 'activeMissionGoal',
+          'activeMissionProgress', 'activeMissionRewardBtc', 'completedMissionsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'tag', 'description', 'leaderUid', 'memberUids',
+          'power', 'defenseBonus', 'activeMissionTitle', 'activeMissionGoal',
+          'activeMissionProgress', 'activeMissionRewardBtc', 'completedMissionsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
+        && data.tag is string && data.tag.size() >= 2 && data.tag.size() <= 8
+        && data.description is string && data.description.size() <= 240
+        && isValidId(data.leaderUid)
+        && data.memberUids is list && data.memberUids.size() <= 20
+        && (data.memberUids.size() == 0 || data.memberUids[0] is string)
+        && data.power is number && data.power >= 0 && data.power <= 1000000
+        && data.defenseBonus is number && data.defenseBonus >= 0 && data.defenseBonus <= 50
+        && data.activeMissionTitle is string && data.activeMissionTitle.size() <= 80
+        && data.activeMissionGoal is number && data.activeMissionGoal >= 1 && data.activeMissionGoal <= 100000
+        && data.activeMissionProgress is number && data.activeMissionProgress >= 0 && data.activeMissionProgress <= 100000
+        && data.activeMissionRewardBtc is number && data.activeMissionRewardBtc >= 0 && data.activeMissionRewardBtc <= 10000
+        && data.completedMissionsCount is number && data.completedMissionsCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminLog
+    function isValidAdminLog(data) {
+      return data.keys().hasAll([
+          'id', 'adminUid', 'adminEmail', 'targetUid', 'targetName',
+          'actionType', 'amount', 'reason', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'adminUid', 'adminEmail', 'targetUid', 'targetName',
+          'actionType', 'amount', 'reason', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.adminUid)
+        && data.adminUid == request.auth.uid
+        && data.adminEmail is string && data.adminEmail.size() <= 120
+        && isValidId(data.targetUid)
+        && data.targetName is string && data.targetName.size() <= 32
+        && data.actionType in ['warn', 'fine', 'ban', 'unban', 'reward_btc', 'boost_software']
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000
+        && data.reason is string && data.reason.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/info {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isValidPrivateInfo(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isValidPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'fullName', 'city', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /private/preferences {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isValidPreferences(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isValidPreferences(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'uiFont', 'monoFont', 'fontSize', 'accentColor', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /saves/{saveId} {
+        allow get: if isValidId(userId) && isValidId(saveId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && isValidUserSave(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && isValidUserSave(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'level', 'xp', 'availableSkillXp', 'credits', 'reputation',
+            'serversHacked', 'filesExfiltrated', 'tracesEvaded', 'currentMissionIndex',
+            'unlockedSkills', 'purchasedHardware', 'unlockedProxies', 'activeProxyIds',
+            'completedActions', 'completedSideContracts', 'serverStates', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(saveId) && isOwner(userId);
+      }
+    }
+
+    match /pvpNodes/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.isBanned == false);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPvpNode(incoming())
+        && incoming().uid == userId
+        && incoming().warnings == 0
+        && incoming().isBanned == false
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isSignedIn()
+        && isValidPvpNode(incoming())
+        && incoming().uid == existing().uid
+        && incoming().ipAddress == existing().ipAddress
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner(userId)
+            && !existing().isBanned
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'btcBalance', 'defense', 'attack',
+              'activeMiners', 'infectedByUid', 'groupId', 'groupName', 'groupDefenseBonus', 'updatedAt'
+            ])
+          ) || (
+            request.auth.uid != userId
+            && !existing().isBanned
+            && incoming().btcBalance <= existing().btcBalance
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'btcBalance', 'activeMiners', 'infectedByUid', 'updatedAt'
+            ])
+          ) || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'btcBalance', 'warnings', 'isBanned', 'banReason', 'rewardNote', 'defense', 'attack', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /pvpEvents/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (
+        existing().attackerUid == request.auth.uid || existing().targetUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.attackerUid == request.auth.uid || resource.data.targetUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(eventId)
+        && isSignedIn()
+        && isValidPvpEvent(incoming())
+        && incoming().attackerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /groups/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.activeMissionGoal >= 1);
+      allow create: if isValidId(groupId)
+        && isSignedIn()
+        && isValidGroup(incoming())
+        && incoming().id == groupId
+        && incoming().leaderUid == request.auth.uid
+        && incoming().memberUids.size() == 1
+        && incoming().memberUids[0] == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId)
+        && isSignedIn()
+        && isValidGroup(incoming())
+        && incoming().id == existing().id
+        && incoming().leaderUid == existing().leaderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'memberUids', 'power', 'defenseBonus', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeMissionTitle', 'activeMissionGoal', 'activeMissionProgress',
+            'activeMissionRewardBtc', 'completedMissionsCount', 'power', 'defenseBonus', 'updatedAt'
+          ]) ||
+          isAdmin()
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().targetUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.targetUid == request.auth.uid);
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAdminLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list, write: if false;
+    }
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Publicly scoped operator profile handle and callsign metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-.]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "bio": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document containing personal details, email, and +380 phone number.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "fullName": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Personal UI appearance settings: theme, fonts, size, and accent color.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "theme": { "type": "string", "enum": ["obsidian", "matrix", "slate", "light"] },
+        "uiFont": { "type": "string", "enum": ["Plus Jakarta Sans", "Manrope", "Outfit"] },
+        "monoFont": { "type": "string", "enum": ["JetBrains Mono", "IBM Plex Mono", "Fira Code"] },
+        "fontSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "accentColor": { "type": "string", "enum": ["emerald", "amber", "sky", "rose", "violet"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "theme", "uiFont", "monoFont", "fontSize", "accentColor", "updatedAt"]
+    },
+    "UserSave": {
+      "title": "UserSave",
+      "description": "Cloud game progression state for ShadowShell campaign.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "level": { "type": "number" },
+        "xp": { "type": "number" },
+        "availableSkillXp": { "type": "number" },
+        "credits": { "type": "number" },
+        "reputation": { "type": "number" },
+        "serversHacked": { "type": "number" },
+        "filesExfiltrated": { "type": "number" },
+        "tracesEvaded": { "type": "number" },
+        "currentMissionIndex": { "type": "number" },
+        "unlockedSkills": { "type": "array" },
+        "purchasedHardware": { "type": "array" },
+        "unlockedProxies": { "type": "array" },
+        "activeProxyIds": { "type": "array" },
+        "completedActions": { "type": "array" },
+        "completedSideContracts": { "type": "array" },
+        "serverStates": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "level", "xp", "credits", "currentMissionIndex", "updatedAt"]
+    },
+    "PvpNode": {
+      "title": "PvpNode",
+      "description": "Public PvP network node with immutable IP, BTC wallet, defense/attack software levels, and moderation status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "ipAddress": { "type": "string", "minLength": 7, "maxLength": 16, "pattern": "^172\\.24\\.[0-9]{1,3}\\.[0-9]{1,3}$" },
+        "btcBalance": { "type": "number" },
+        "defense": { "type": "object" },
+        "attack": { "type": "object" },
+        "activeMiners": { "type": "number" },
+        "infectedByUid": { "type": "string", "maxLength": 128 },
+        "groupId": { "type": "string", "maxLength": 64 },
+        "groupName": { "type": "string", "maxLength": 48 },
+        "groupDefenseBonus": { "type": "number" },
+        "warnings": { "type": "number" },
+        "isBanned": { "type": "boolean" },
+        "banReason": { "type": "string", "maxLength": 200 },
+        "rewardNote": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "username", "ipAddress", "btcBalance", "defense", "attack",
+        "activeMiners", "infectedByUid", "groupId", "groupName", "groupDefenseBonus",
+        "warnings", "isBanned", "banReason", "rewardNote", "updatedAt"
+      ]
+    },
+    "PvpEvent": {
+      "title": "PvpEvent",
+      "description": "Immutable PvP intrusion log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attackerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "attackerName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "attackerIp": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "targetIp": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "type": { "type": "string", "enum": ["steal", "miner", "spy", "failed"] },
+        "btcAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "attackerUid", "attackerName", "attackerIp", "targetUid", "targetName", "targetIp", "type", "btcAmount", "createdAt"]
+    },
+    "HackerGroup": {
+      "title": "HackerGroup",
+      "description": "Collaborative hacker syndicate with shared missions, defense bonus, and cumulative power.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "tag": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "description": { "type": "string", "maxLength": 240 },
+        "leaderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberUids": { "type": "array" },
+        "power": { "type": "number" },
+        "defenseBonus": { "type": "number" },
+        "activeMissionTitle": { "type": "string", "maxLength": 80 },
+        "activeMissionGoal": { "type": "number" },
+        "activeMissionProgress": { "type": "number" },
+        "activeMissionRewardBtc": { "type": "number" },
+        "completedMissionsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "tag", "description", "leaderUid", "memberUids",
+        "power", "defenseBonus", "activeMissionTitle", "activeMissionGoal",
+        "activeMissionProgress", "activeMissionRewardBtc", "completedMissionsCount",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Audit log of admin punishments and rewards.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 120 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 32 },
+        "actionType": { "type": "string", "enum": ["warn", "fine", "ban", "unban", "reward_btc", "boost_software"] },
+        "amount": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "adminEmail", "targetUid", "targetName", "actionType", "amount", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Operator profile and login handle keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated private personal information (email, +380 phone, full name, city)."
+    },
+    "/users/{userId}/private/preferences": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User appearance preferences (theme, font, size, accent color)."
+    },
+    "/users/{userId}/saves/{saveId}": {
+      "schema": { "$ref": "#/entities/UserSave" },
+      "description": "Cloud game progression state per authenticated operator."
+    },
+    "/pvpNodes/{userId}": {
+      "schema": { "$ref": "#/entities/PvpNode" },
+      "description": "Public PvP node with immutable IP, BTC wallet, and software levels."
+    },
+    "/pvpEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/PvpEvent" },
+      "description": "PvP attack and intrusion logs scoped to attacker, target, and admin."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/HackerGroup" },
+      "description": "Hacker syndicates with shared missions and defense power."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Admin moderation audit logs for punishments and rewards."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Explicit admin membership registry."
+    }
+  }
+}
